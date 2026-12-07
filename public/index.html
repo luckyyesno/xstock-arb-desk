@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xStock Arb Desk — Paper Trading Terminal</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="title-row">
+    <h1>xStock Arb Desk</h1>
+    <span class="paper-badge">PAPER TRADING — SIMULATED ONLY</span>
+    <div id="market-pill" class="pill unknown">US market: …</div>
+  </div>
+  <p class="subtitle">
+    A simulated mean-reversion desk for the <strong>xStock premium</strong>: the live gap between
+    tokenized US stocks on <strong>Solana</strong> (prices by <strong>CoinGecko</strong>) and their
+    underlying equities (<strong>Yahoo Finance</strong>). When the gap stretches, the desk opens a
+    paper pair trade; when it closes, it books paper P&amp;L. <strong>No real orders. No wallet. No funds.</strong>
+  </p>
+  <div id="closed-banner" class="banner hidden">
+    <strong>Wall Street is closed — the tokens are not.</strong>
+    Underlying prices are frozen at the last US close while xStocks keep trading on-chain,
+    so premiums (and paper signals) can stretch overnight. The desk keeps marking to the live token price.
+  </div>
+
+  <div class="book-strip" id="book-strip">
+    <div class="stat"><span class="stat-label">Book equity · paper</span><span class="stat-value" id="st-equity">—</span></div>
+    <div class="stat"><span class="stat-label">Cash · paper</span><span class="stat-value" id="st-cash">—</span></div>
+    <div class="stat"><span class="stat-label">Open P&amp;L</span><span class="stat-value" id="st-openpnl">—</span></div>
+    <div class="stat"><span class="stat-label">Realised P&amp;L</span><span class="stat-value" id="st-realised">—</span></div>
+    <div class="stat"><span class="stat-label">Open positions</span><span class="stat-value" id="st-open">—</span></div>
+    <div class="stat"><span class="stat-label">Closed trades · win rate</span><span class="stat-value" id="st-trades">—</span></div>
+  </div>
+  <div class="meta-row">
+    <span id="updated">Loading data…</span>
+    <span id="source-health"></span>
+    <span id="strategy-line"></span>
+  </div>
+</header>
+
+<main>
+  <section id="signals">
+    <div class="section-head">
+      <h2>Signals — premium monitor</h2>
+      <span class="cg-credit">Data powered by <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko API</a></span>
+    </div>
+    <div class="table-wrap">
+      <table id="assets-table">
+        <thead>
+          <tr>
+            <th>Asset</th>
+            <th class="num">Token px<br><span class="src">CoinGecko</span></th>
+            <th class="num">Stock px<br><span class="src">Yahoo Finance</span></th>
+            <th class="num">Premium</th>
+            <th class="num">Dist. to entry</th>
+            <th>State</th>
+            <th>Solana mint<br><span class="src">CoinGecko platform data</span></th>
+            <th class="num">Supply on Solana<br><span class="src">Solana RPC</span></th>
+          </tr>
+        </thead>
+        <tbody id="asset-rows"></tbody>
+      </table>
+    </div>
+    <p class="footnote">
+      Premium = token price ÷ underlying price − 1. Distance to entry = entry threshold − |premium|
+      (negative once a signal fires). State: <strong>WATCHING</strong> below threshold ·
+      <strong>SIGNAL</strong> at/above threshold with no position (e.g. book full) ·
+      <strong>IN POSITION</strong> a paper pair is open. Mint &amp; supply are liquidity context
+      from Solana mainnet — supply shows n/a when the public RPC is unavailable, never a guess.
+    </p>
+  </section>
+
+  <section id="book">
+    <div class="section-head"><h2>Open positions — paper book</h2></div>
+    <div class="table-wrap">
+      <table id="positions-table">
+        <thead>
+          <tr>
+            <th>Asset</th>
+            <th>Legs (paper)</th>
+            <th class="num">Entry premium</th>
+            <th class="num">Current premium</th>
+            <th class="num">Entry token / stock</th>
+            <th class="num">Now token / stock</th>
+            <th>Opened</th>
+            <th class="num">Unrealised P&amp;L</th>
+          </tr>
+        </thead>
+        <tbody id="position-rows"></tbody>
+      </table>
+    </div>
+    <div class="equity-block">
+      <h3>Equity curve · paper book <span class="src">server equity history, one point per refresh cycle</span></h3>
+      <div id="equity-chart"></div>
+      <div class="equity-scale"><span id="eq-min"></span><span id="eq-note"></span><span id="eq-max"></span></div>
+    </div>
+  </section>
+
+  <section id="log">
+    <div class="cols">
+      <div class="col">
+        <div class="section-head"><h2>Closed-trade log</h2></div>
+        <div class="table-wrap">
+          <table id="trades-table">
+            <thead>
+              <tr>
+                <th>Asset</th>
+                <th class="num">Entry → exit premium</th>
+                <th>Exit reason</th>
+                <th class="num">P&amp;L · paper</th>
+              </tr>
+            </thead>
+            <tbody id="trade-rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="col">
+        <div class="section-head"><h2>Gap extremes</h2></div>
+        <div class="table-wrap">
+          <table id="extremes-table">
+            <thead>
+              <tr>
+                <th>Asset</th>
+                <th class="num">Largest |premium| observed</th>
+                <th>Observed at</th>
+              </tr>
+            </thead>
+            <tbody id="extreme-rows"></tbody>
+          </table>
+        </div>
+        <p class="footnote" id="extremes-note">
+          From this server's own recorded premium snapshots only — real observed data, nothing reconstructed.
+        </p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p><strong>PAPER TRADING ONLY</strong> — every position, price fill and P&amp;L figure on this page is
+     simulated. No real orders are placed, no wallet is connected and no funds are involved.
+     Data powered by <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko API</a> ·
+     Underlying prices by Yahoo Finance · On-chain data from the Solana mainnet public RPC.
+     Nothing here is financial advice.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
